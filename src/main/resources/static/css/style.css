@@ -1,0 +1,25 @@
+:root {
+    --primary-navy: #142d55;
+    --accent-blue: #1d4ed8;
+}
+
+.bg-primary-navy {
+    background-color: var(--primary-navy) !important;
+}
+
+.text-primary-navy {
+    color: var(--primary-navy) !important;
+}
+
+.bg-auth {
+    background: linear-gradient(135deg, #0f2547 0%, #1d4ed8 100%);
+}
+
+.card {
+    border-radius: 0.75rem;
+}
+
+#history-table tbody tr td,
+#audit-table tbody tr td {
+    font-size: 0.875rem;
+}
