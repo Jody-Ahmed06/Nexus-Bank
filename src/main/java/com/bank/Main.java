@@ -55,7 +55,7 @@ public final class Main {
         FraudDetectionService fraudService = new FraudDetectionService(
                 auditService, fraudThreshold, fraudMultiplier, maxOpsPerMinute);
         BankService bankService = new BankService(
-                dbConnection, customerDAO, accountDAO, transactionDAO,
+                dbConnection, customerDAO, accountDAO, transactionDAO, userDAO,
                 auditService, fraudService, dailyLimit);
         AuthService authService = new AuthService(dbConnection, userDAO, customerDAO, auditService);
         ExportService exportService = new ExportService(bankService);

@@ -23,6 +23,7 @@ public class DashboardPage {
     private final By accountSelect = By.id("account-select");
     private final By newAccountType = By.id("new-account-type");
     private final By newAccountInitial = By.id("new-account-initial");
+    private final By ownerUsernameInput = By.id("owner-username");
     private final By createAccountBtn = By.id("create-account-btn");
     private final By depositAmountInput = By.id("deposit-amount");
     private final By depositBtn = By.id("deposit-btn");
@@ -90,12 +91,37 @@ public class DashboardPage {
      * @param initial initial deposit string
      */
     public void createAccount(String type, String initial) {
+        createAccount(type, initial, null);
+    }
+
+    /**
+     * Creates a new account through the dashboard form, optionally specifying an owner username (ADMIN only).
+     *
+     * @param type          SAVINGS or CHECKING
+     * @param initial       initial deposit string
+     * @param ownerUsername optional target customer username
+     */
+    public void createAccount(String type, String initial, String ownerUsername) {
         new Select(driver.findElement(newAccountType)).selectByValue(type);
         WebElement initEl = driver.findElement(newAccountInitial);
         initEl.clear();
         initEl.sendKeys(initial);
+        if (ownerUsername != null) {
+            WebElement ownerEl = wait.until(ExpectedConditions.visibilityOfElementLocated(ownerUsernameInput));
+            ownerEl.clear();
+            ownerEl.sendKeys(ownerUsername);
+        }
         driver.findElement(createAccountBtn).click();
         wait.until(ExpectedConditions.visibilityOfElementLocated(successBanner));
+    }
+
+    /**
+     * Checks whether the admin-only {@code #owner-username} field is currently visible.
+     *
+     * @return true if visible
+     */
+    public boolean isOwnerUsernameVisible() {
+        return driver.findElement(ownerUsernameInput).isDisplayed();
     }
 
     /**

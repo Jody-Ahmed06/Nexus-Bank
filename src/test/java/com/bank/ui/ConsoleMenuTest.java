@@ -56,7 +56,9 @@ class ConsoleMenuTest {
         Account acc = new SavingsAccount("ACC100", new BigDecimal("500.00"), owner);
 
         when(authService.login("admin", "Admin@123")).thenReturn(admin);
-        when(bankService.createAccount(any(), eq(AccountType.SAVINGS), eq(new BigDecimal("500.00")), eq("admin")))
+        when(bankService.createAccount(
+                isNull(), eq(AccountType.SAVINGS), eq(new BigDecimal("500.00")),
+                eq("admin"), eq(Role.ADMIN), eq("alice")))
                 .thenReturn(acc);
         when(bankService.getAccount("ACC100")).thenReturn(acc);
         when(bankService.deposit("ACC100", new BigDecimal("100.00"), "admin")).thenReturn(acc);
@@ -73,7 +75,7 @@ class ConsoleMenuTest {
 
         String script = String.join("\n",
                 "1", "admin", "Admin@123",              // Login
-                "1", "1", "500", "Alice", "0101234",    // 1. Create savings account
+                "1", "1", "500", "alice",               // 1. Create savings account linked to owner username
                 "2", "ACC100", "bad", "100",            // 2. Deposit (with invalid numeric recovery)
                 "3", "ACC100", "50",                    // 3. Withdraw
                 "4", "ACC100", "ACC200", "25",          // 4. Transfer

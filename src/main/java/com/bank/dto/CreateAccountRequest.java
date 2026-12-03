@@ -18,8 +18,19 @@ public class CreateAccountRequest {
     @DecimalMin(value = "0.00", message = "Initial balance must be zero or greater")
     private BigDecimal initialBalance;
 
+    private String ownerUsername;
     private String customerName;
     private String customerPhone;
+
+    /** @return optional existing customer username (ADMIN only) */
+    public String getOwnerUsername() {
+        return ownerUsername;
+    }
+
+    /** @param ownerUsername optional existing customer username (ADMIN only) */
+    public void setOwnerUsername(String ownerUsername) {
+        this.ownerUsername = ownerUsername;
+    }
 
     /** @return requested account type */
     public AccountType getType() {

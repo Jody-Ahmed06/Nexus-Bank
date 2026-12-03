@@ -124,16 +124,22 @@ class AccountControllerTest {
     @Test
     void accountCrudDepositWithdrawPdfAndStats() throws Exception {
         when(bankService.getCustomerById(10)).thenReturn(sampleAccount.getOwner());
-        when(bankService.createAccount(any(), eq(AccountType.SAVINGS), eq(new BigDecimal("500.00")), eq("alice")))
+        when(bankService.createAccount(
+                any(), eq(AccountType.SAVINGS), eq(new BigDecimal("500.00")),
+                eq("alice"), eq(Role.CUSTOMER), any()))
                 .thenReturn(sampleAccount);
 
         mockMvc.perform(post("/api/accounts")
                         .header("Authorization", "Bearer cust-token")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\":\"SAVINGS\",\"initialBalance\":500.00}"))
+                        .content("{\"type\":\"SAVINGS\",\"initialBalance\":500.00,\"ownerUsername\":\"someone_else\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accountNumber").value("ACC100"))
+                .andExpect(jsonPath("$.customerId").value(10))
                 .andExpect(jsonPath("$.balance").value(500.00));
+        verify(bankService).createAccount(
+                eq(sampleAccount.getOwner()), eq(AccountType.SAVINGS),
+                eq(new BigDecimal("500.00")), eq("alice"), eq(Role.CUSTOMER), eq("someone_else"));
 
         when(bankService.getAccountsByCustomerId(10)).thenReturn(List.of(sampleAccount));
         mockMvc.perform(get("/api/accounts")
@@ -245,5 +251,34 @@ class AccountControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"amount\":1.00}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminCreateAccountForOwnerUsernameAndUnknownOwnerReturns404() throws Exception {
+        when(bankService.createAccount(
+                any(), eq(AccountType.SAVINGS), eq(new BigDecimal("300.00")),
+                eq("admin"), eq(Role.ADMIN), eq("alice")))
+                .thenReturn(sampleAccount);
+
+        mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"SAVINGS\",\"initialBalance\":300.00,\"ownerUsername\":\"alice\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accountNumber").value("ACC100"))
+                .andExpect(jsonPath("$.customerId").value(10))
+                .andExpect(jsonPath("$.ownerName").value("Alice"));
+
+        when(bankService.createAccount(
+                any(), eq(AccountType.CHECKING), eq(new BigDecimal("100.00")),
+                eq("admin"), eq(Role.ADMIN), eq("missing_user")))
+                .thenThrow(new AccountNotFoundException("User not found: missing_user"));
+
+        mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"CHECKING\",\"initialBalance\":100.00,\"ownerUsername\":\"missing_user\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 }

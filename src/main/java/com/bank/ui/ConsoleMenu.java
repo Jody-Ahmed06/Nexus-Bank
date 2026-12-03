@@ -191,15 +191,27 @@ public class ConsoleMenu {
     private void handleCreateAccount(User user) throws BankException {
         AccountType type = readAccountType();
         BigDecimal initial = readMoney("Initial deposit amount (>= 0): ");
-        Customer owner;
-        if (user.getRole() == Role.CUSTOMER && user.getCustomerId() != null) {
-            owner = new Customer(user.getCustomerId(), user.getUsername(), "N/A");
+        Account created;
+        if (user.getRole() == Role.ADMIN) {
+            out.print("Owner username (Enter to create a new customer): ");
+            String ownerUsername = scanner.nextLine().trim();
+            if (!ownerUsername.isEmpty()) {
+                created = bankService.createAccount(
+                        null, type, initial, user.getUsername(), Role.ADMIN, ownerUsername);
+            } else {
+                String name = readNonBlank("Customer name: ");
+                String phone = readNonBlank("Customer phone: ");
+                created = bankService.createAccount(
+                        new Customer(name, phone), type, initial, user.getUsername(), Role.ADMIN, null);
+            }
         } else {
-            String name = readNonBlank("Customer name: ");
-            String phone = readNonBlank("Customer phone: ");
-            owner = new Customer(name, phone);
+            Customer owner = new Customer(
+                    user.getCustomerId() != null ? user.getCustomerId() : 0,
+                    user.getUsername(),
+                    "N/A");
+            created = bankService.createAccount(
+                    owner, type, initial, user.getUsername(), Role.CUSTOMER, null);
         }
-        Account created = bankService.createAccount(owner, type, initial, user.getUsername());
         out.printf("Created %s account %s with balance $%s%n",
                 created.getType(), created.getAccountNumber(), formatMoney(created.getBalance()));
     }

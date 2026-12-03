@@ -101,11 +101,12 @@ public class BeanConfig implements WebMvcConfigurer {
             CustomerDAO customerDAO,
             AccountDAO accountDAO,
             TransactionDAO transactionDAO,
+            UserDAO userDAO,
             AuditService auditService,
             FraudDetectionService fraudDetectionService,
             @Value("${bank.daily.limit:5000.00}") BigDecimal dailyLimit) {
         return new BankService(
-                dbConnection, customerDAO, accountDAO, transactionDAO,
+                dbConnection, customerDAO, accountDAO, transactionDAO, userDAO,
                 auditService, fraudDetectionService, dailyLimit);
     }
 

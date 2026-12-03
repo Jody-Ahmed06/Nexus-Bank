@@ -257,9 +257,14 @@
     document.getElementById('create-account-btn').addEventListener('click', async () => {
         clearMessages();
         try {
+            const ownerInput = document.getElementById('owner-username');
+            const ownerUsername = (currentRole === 'ADMIN' && ownerInput)
+                ? ownerInput.value.trim()
+                : '';
             const payload = {
                 type: document.getElementById('new-account-type').value,
                 initialBalance: Number(document.getElementById('new-account-initial').value || 0),
+                ownerUsername: ownerUsername || null,
                 customerName: document.getElementById('new-customer-name').value.trim(),
                 customerPhone: document.getElementById('new-customer-phone').value.trim()
             };
@@ -267,6 +272,7 @@
                 method: 'POST',
                 body: JSON.stringify(payload)
             });
+            if (ownerInput) ownerInput.value = '';
             showSuccess('Account created: ' + created.accountNumber);
             await loadAccounts(created.accountNumber);
         } catch (err) {

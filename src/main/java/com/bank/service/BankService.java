@@ -4,6 +4,7 @@ import com.bank.dao.AccountDAO;
 import com.bank.dao.CustomerDAO;
 import com.bank.dao.DBConnection;
 import com.bank.dao.TransactionDAO;
+import com.bank.dao.UserDAO;
 import com.bank.exception.AccountNotFoundException;
 import com.bank.exception.BankException;
 import com.bank.exception.DailyLimitExceededException;
@@ -13,8 +14,10 @@ import com.bank.factory.AccountFactory;
 import com.bank.model.Account;
 import com.bank.model.AccountType;
 import com.bank.model.Customer;
+import com.bank.model.Role;
 import com.bank.model.Transaction;
 import com.bank.model.TransactionType;
+import com.bank.model.User;
 import com.bank.util.AccountNumberGenerator;
 import com.bank.util.ValidationUtil;
 import org.slf4j.Logger;
@@ -53,6 +56,7 @@ public class BankService {
     private final CustomerDAO customerDAO;
     private final AccountDAO accountDAO;
     private final TransactionDAO transactionDAO;
+    private final UserDAO userDAO;
     private final AuditService auditService;
     private final FraudDetectionService fraudDetectionService;
     private final BigDecimal dailyLimit;
@@ -102,10 +106,35 @@ public class BankService {
                        AuditService auditService,
                        FraudDetectionService fraudDetectionService,
                        BigDecimal dailyLimit) {
+        this(dbConnection, customerDAO, accountDAO, transactionDAO,
+                new UserDAO(dbConnection), auditService, fraudDetectionService, dailyLimit);
+    }
+
+    /**
+     * Constructs a BankService with all DAOs including {@link UserDAO} and explicit daily limit.
+     *
+     * @param dbConnection          JDBC connection manager
+     * @param customerDAO           customer DAO
+     * @param accountDAO            account DAO
+     * @param transactionDAO        transaction DAO
+     * @param userDAO               user DAO for resolving owner usernames
+     * @param auditService          audit logging service
+     * @param fraudDetectionService fraud detection service
+     * @param dailyLimit            daily outflow limit per account
+     */
+    public BankService(DBConnection dbConnection,
+                       CustomerDAO customerDAO,
+                       AccountDAO accountDAO,
+                       TransactionDAO transactionDAO,
+                       UserDAO userDAO,
+                       AuditService auditService,
+                       FraudDetectionService fraudDetectionService,
+                       BigDecimal dailyLimit) {
         this.dbConnection = Objects.requireNonNull(dbConnection, "dbConnection must not be null");
         this.customerDAO = Objects.requireNonNull(customerDAO, "customerDAO must not be null");
         this.accountDAO = Objects.requireNonNull(accountDAO, "accountDAO must not be null");
         this.transactionDAO = Objects.requireNonNull(transactionDAO, "transactionDAO must not be null");
+        this.userDAO = Objects.requireNonNull(userDAO, "userDAO must not be null");
         this.auditService = auditService;
         this.fraudDetectionService = fraudDetectionService;
         this.dailyLimit = dailyLimit != null
@@ -150,6 +179,44 @@ public class BankService {
     public Account createAccount(Customer owner, AccountType type, BigDecimal initialBalance)
             throws BankException {
         return createAccount(owner, type, initialBalance, SYSTEM_USER);
+    }
+
+    /**
+     * Opens a bank account on behalf of either the requester or, when requested by an {@link Role#ADMIN},
+     * the customer linked to {@code ownerUsername}. Non-admin callers cannot override the owner.
+     *
+     * @param requesterOwner fallback customer owner for non-admin or new-customer creation
+     * @param type           SAVINGS or CHECKING
+     * @param initialBalance starting balance (>= 0)
+     * @param actorUsername  username performing the action
+     * @param actorRole      role of the requester
+     * @param ownerUsername  optional existing customer username (honored only for ADMIN)
+     * @return newly created account
+     * @throws BankException if target user/customer is missing, unlinked, or validation/DB fails
+     */
+    public Account createAccount(Customer requesterOwner,
+                                 AccountType type,
+                                 BigDecimal initialBalance,
+                                 String actorUsername,
+                                 Role actorRole,
+                                 String ownerUsername) throws BankException {
+        Customer resolvedOwner = requesterOwner;
+        if (actorRole == Role.ADMIN && ownerUsername != null && !ownerUsername.isBlank()) {
+            String cleanTarget = ownerUsername.trim();
+            try {
+                User targetUser = userDAO.findByUsername(cleanTarget)
+                        .orElseThrow(() -> new AccountNotFoundException("User not found: " + cleanTarget));
+                if (targetUser.getCustomerId() == null) {
+                    throw new BankException("User '" + cleanTarget + "' does not have a customer profile");
+                }
+                resolvedOwner = customerDAO.findById(targetUser.getCustomerId())
+                        .orElseThrow(() -> new AccountNotFoundException(
+                                "Customer profile not found for user: " + cleanTarget));
+            } catch (SQLException ex) {
+                throw new BankException("Database error resolving owner user '" + cleanTarget + "'", ex);
+            }
+        }
+        return createAccount(resolvedOwner, type, initialBalance, actorUsername);
     }
 
     /**

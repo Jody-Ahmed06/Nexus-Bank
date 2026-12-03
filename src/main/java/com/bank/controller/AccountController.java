@@ -76,14 +76,16 @@ public class AccountController {
     public ResponseEntity<AccountResponse> createAccount(@Valid @RequestBody CreateAccountRequest request,
                                                          HttpServletRequest httpReq) throws BankException {
         User user = getAuthenticatedUser(httpReq);
-        Customer owner;
-        if (user.getRole() == Role.CUSTOMER && user.getCustomerId() != null) {
-            owner = bankService.getCustomerById(user.getCustomerId());
-        } else {
-            owner = new Customer(request.getCustomerName(), request.getCustomerPhone());
-        }
+        Customer fallbackOwner = (user.getRole() == Role.CUSTOMER && user.getCustomerId() != null)
+                ? bankService.getCustomerById(user.getCustomerId())
+                : new Customer(request.getCustomerName(), request.getCustomerPhone());
         Account created = bankService.createAccount(
-                owner, request.getType(), request.getInitialBalance(), user.getUsername());
+                fallbackOwner,
+                request.getType(),
+                request.getInitialBalance(),
+                user.getUsername(),
+                user.getRole(),
+                request.getOwnerUsername());
         return ResponseEntity.status(HttpStatus.CREATED).body(AccountResponse.from(created));
     }
 

@@ -4,7 +4,9 @@ import com.bank.dao.AccountDAO;
 import com.bank.dao.CustomerDAO;
 import com.bank.dao.DBConnection;
 import com.bank.dao.TransactionDAO;
+import com.bank.dao.UserDAO;
 import com.bank.exception.AccountNotFoundException;
+import com.bank.exception.BankException;
 import com.bank.exception.DailyLimitExceededException;
 import com.bank.exception.InsufficientFundsException;
 import com.bank.exception.InvalidAmountException;
@@ -12,9 +14,11 @@ import com.bank.model.Account;
 import com.bank.model.AccountType;
 import com.bank.model.CheckingAccount;
 import com.bank.model.Customer;
+import com.bank.model.Role;
 import com.bank.model.SavingsAccount;
 import com.bank.model.Transaction;
 import com.bank.model.TransactionType;
+import com.bank.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,6 +55,8 @@ class BankServiceTest {
     @Mock
     private TransactionDAO transactionDAO;
     @Mock
+    private UserDAO userDAO;
+    @Mock
     private AuditService auditService;
     @Mock
     private FraudDetectionService fraudDetectionService;
@@ -64,8 +70,8 @@ class BankServiceTest {
         lenient().when(dbConnection.getConnection()).thenReturn(connection);
         lenient().when(connection.getAutoCommit()).thenReturn(true);
         bankService = new BankService(
-                dbConnection, customerDAO, accountDAO, transactionDAO,
-                auditService, fraudDetectionService);
+                dbConnection, customerDAO, accountDAO, transactionDAO, userDAO,
+                auditService, fraudDetectionService, BankService.DEFAULT_DAILY_LIMIT);
     }
 
     @Test
@@ -292,5 +298,42 @@ class BankServiceTest {
         assertEquals(1, bankService.getAllTransactions().size());
         assertEquals(1, bankService.getTransactionLogSnapshot().size());
         assertEquals("Ziad", bankService.getCustomerById(5).getName());
+    }
+
+    @Test
+    void adminCreatesAccountForExistingCustomerUserAndValidatesOwner() throws Exception {
+        Customer targetCustomer = new Customer(25, "Laila", "01088889999");
+        User targetUser = new User(12, "laila", "hash", Role.CUSTOMER, 0, false, 25);
+
+        when(userDAO.findByUsername("laila")).thenReturn(Optional.of(targetUser));
+        when(customerDAO.findById(25)).thenReturn(Optional.of(targetCustomer));
+
+        Account created = bankService.createAccount(
+                null, AccountType.CHECKING, new BigDecimal("300.00"),
+                "admin", Role.ADMIN, "laila");
+
+        assertEquals(25, created.getOwner().getId());
+        assertEquals("Laila", created.getOwner().getName());
+        verify(customerDAO, never()).insert(any(), any());
+        verify(accountDAO).insert(eq(connection), argThat(a -> a.getOwner().getId() == 25));
+
+        // Unknown username -> AccountNotFoundException
+        when(userDAO.findByUsername("ghost")).thenReturn(Optional.empty());
+        assertThrows(AccountNotFoundException.class, () -> bankService.createAccount(
+                null, AccountType.SAVINGS, BigDecimal.TEN, "admin", Role.ADMIN, "ghost"));
+
+        // Target user without customer profile (e.g. another ADMIN) -> BankException
+        User adminTarget = new User(1, "admin2", "hash", Role.ADMIN, 0, false, null);
+        when(userDAO.findByUsername("admin2")).thenReturn(Optional.of(adminTarget));
+        assertThrows(BankException.class, () -> bankService.createAccount(
+                null, AccountType.SAVINGS, BigDecimal.TEN, "admin", Role.ADMIN, "admin2"));
+
+        // Customer requester cannot override ownerUsername
+        Customer selfCustomer = new Customer(99, "Self", "0101111");
+        Account selfCreated = bankService.createAccount(
+                selfCustomer, AccountType.SAVINGS, BigDecimal.ZERO,
+                "self_user", Role.CUSTOMER, "laila");
+        assertEquals(99, selfCreated.getOwner().getId());
+        verify(userDAO, never()).findByUsername("self_user");
     }
 }
