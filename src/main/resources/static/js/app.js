@@ -94,14 +94,22 @@
         regForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             clearMessages();
+            const password = document.getElementById('reg-password').value;
+            const confirmPassword = document.getElementById('reg-confirm-password').value;
+            if (password !== confirmPassword) {
+                showError('Password and Confirm Password do not match.');
+                return;
+            }
             try {
                 await apiFetch('/api/auth/register', {
                     method: 'POST',
                     body: JSON.stringify({
                         username: document.getElementById('reg-username').value.trim(),
-                        password: document.getElementById('reg-password').value,
+                        password,
+                        confirmPassword,
                         fullName: document.getElementById('reg-name').value.trim(),
-                        phone: document.getElementById('reg-phone').value.trim()
+                        phone: document.getElementById('reg-phone').value.trim(),
+                        claimCode: document.getElementById('reg-claim-code').value.trim()
                     })
                 });
                 showSuccess('Registration successful! Please sign in.');
@@ -366,6 +374,38 @@
             await loadAuditLogs();
         } catch (err) {
             showError(err.message);
+        }
+    });
+
+    const generateClaimCodeBtn = document.getElementById('generate-claim-code-btn');
+    generateClaimCodeBtn.addEventListener('click', async () => {
+        clearMessages();
+        const accountNumber = document.getElementById('claim-code-account-number').value.trim();
+        if (!accountNumber) return showError('Enter an account number to generate a claim code');
+
+        const result = document.getElementById('claim-code-result');
+        const code = document.getElementById('claim-code-value');
+        const expiresAt = document.getElementById('claim-code-expires-at');
+        result.classList.add('d-none');
+        code.textContent = '';
+        expiresAt.textContent = '';
+        generateClaimCodeBtn.disabled = true;
+        generateClaimCodeBtn.textContent = 'Generating...';
+
+        try {
+            const issued = await apiFetch('/api/admin/claim-codes', {
+                method: 'POST',
+                body: JSON.stringify({ accountNumber })
+            });
+            code.textContent = issued.claimCode;
+            expiresAt.textContent = (issued.expiresAt || '').replace('T', ' ');
+            result.classList.remove('d-none');
+            showSuccess('Claim code generated. Share it with the customer before it expires.');
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            generateClaimCodeBtn.disabled = false;
+            generateClaimCodeBtn.textContent = 'Generate Claim Code';
         }
     });
 

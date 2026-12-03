@@ -48,11 +48,17 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest request)
             throws BankException {
-        User user = authService.registerCustomer(
-                request.getUsername(),
-                request.getPassword(),
-                request.getFullName(),
-                request.getPhone());
+        if (request.getConfirmPassword() != null
+                && !request.getPassword().equals(request.getConfirmPassword())) {
+            throw new BankException("Password and Confirm Password do not match");
+        }
+
+        User user = request.getClaimCode() == null || request.getClaimCode().isBlank()
+                ? authService.registerCustomer(
+                        request.getUsername(), request.getPassword(), request.getFullName(), request.getPhone())
+                : authService.registerCustomerWithClaim(
+                        request.getUsername(), request.getPassword(), request.getFullName(), request.getPhone(),
+                        request.getClaimCode());
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("username", user.getUsername());
@@ -110,11 +116,15 @@ public class AuthController {
         @Size(min = 6, message = "Password must be at least 6 characters")
         private String password;
 
+        private String confirmPassword;
+
         @NotBlank(message = "Full name is required")
         private String fullName;
 
         @NotBlank(message = "Phone is required")
         private String phone;
+
+        private String claimCode;
 
         /** @return username */
         public String getUsername() {
@@ -136,6 +146,16 @@ public class AuthController {
             this.password = password;
         }
 
+        /** @return password confirmation used only for validation */
+        public String getConfirmPassword() {
+            return confirmPassword;
+        }
+
+        /** @param confirmPassword password confirmation */
+        public void setConfirmPassword(String confirmPassword) {
+            this.confirmPassword = confirmPassword;
+        }
+
         /** @return customer full name */
         public String getFullName() {
             return fullName;
@@ -154,6 +174,16 @@ public class AuthController {
         /** @param phone customer phone */
         public void setPhone(String phone) {
             this.phone = phone;
+        }
+
+        /** @return optional bank account claim code */
+        public String getClaimCode() {
+            return claimCode;
+        }
+
+        /** @param claimCode optional bank account claim code */
+        public void setClaimCode(String claimCode) {
+            this.claimCode = claimCode;
         }
     }
 }

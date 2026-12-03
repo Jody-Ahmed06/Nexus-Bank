@@ -69,6 +69,22 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID('dbo.claim_codes', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.claim_codes (
+        code_hash     CHAR(64)      NOT NULL PRIMARY KEY,
+        account_number NVARCHAR(20) NOT NULL,
+        customer_id   INT           NOT NULL,
+        expires_at    DATETIME2     NOT NULL,
+        claimed_at    DATETIME2     NULL,
+        CONSTRAINT fk_claim_codes_account FOREIGN KEY (account_number)
+            REFERENCES dbo.accounts(account_number),
+        CONSTRAINT fk_claim_codes_customer FOREIGN KEY (customer_id)
+            REFERENCES dbo.customers(id)
+    );
+END;
+GO
+
 IF OBJECT_ID('dbo.audit_log', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.audit_log (

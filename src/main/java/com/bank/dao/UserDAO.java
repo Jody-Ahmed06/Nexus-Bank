@@ -110,6 +110,24 @@ public class UserDAO {
     }
 
     /**
+     * Checks whether a user is already linked to a customer within the current transaction.
+     *
+     * @param conn       active JDBC transaction connection
+     * @param customerId customer identifier
+     * @return true if a user is already linked to the customer
+     * @throws SQLException on database error
+     */
+    public boolean hasCustomerUser(Connection conn, int customerId) throws SQLException {
+        String sql = "SELECT TOP 1 1 FROM dbo.users WITH (UPDLOCK, HOLDLOCK, ROWLOCK) WHERE customer_id = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, customerId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /**
      * Updates a user's failed login attempts counter and lock status.
      *
      * @param username       target username

@@ -9,15 +9,20 @@ import com.bank.service.AuditService;
 import com.bank.service.AuthService;
 import com.bank.service.BankService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -94,6 +99,40 @@ public class AdminController {
         return ResponseEntity.ok(Map.of(
                 "processedAccounts", adjustments.size(),
                 "adjustments", adjustments));
+    }
+
+    /**
+     * Issues a one-time claim code for an existing account to an administrator.
+     *
+     * @param request account selected for claim-code issuance
+     * @param httpReq authenticated HTTP request
+     * @return the new code and its expiry; the plaintext code is returned only once
+     * @throws BankException if the account is missing, already linked, or database access fails
+     */
+    @PostMapping("/claim-codes")
+    public ResponseEntity<Map<String, Object>> issueClaimCode(@Valid @RequestBody ClaimCodeRequest request,
+                                                                HttpServletRequest httpReq) throws BankException {
+        requireAdmin(httpReq);
+        AuthService.IssuedClaimCode issued = authService.issueClaimCode(request.getAccountNumber());
+        return ResponseEntity.ok(Map.of("claimCode", issued.code(), "expiresAt", issued.expiresAt()));
+    }
+
+    /** Validated request for issuing a one-time claim code. */
+    public static class ClaimCodeRequest {
+
+        @NotBlank(message = "Account number is required")
+        @Size(max = 20, message = "Account number must not exceed 20 characters")
+        private String accountNumber;
+
+        /** @return account number */
+        public String getAccountNumber() {
+            return accountNumber;
+        }
+
+        /** @param accountNumber account number */
+        public void setAccountNumber(String accountNumber) {
+            this.accountNumber = accountNumber;
+        }
     }
 
     private User requireAdmin(HttpServletRequest request) {

@@ -2,6 +2,7 @@ package com.bank.config;
 
 import com.bank.dao.AccountDAO;
 import com.bank.dao.AuditLogDAO;
+import com.bank.dao.ClaimCodeDAO;
 import com.bank.dao.CustomerDAO;
 import com.bank.dao.DBConnection;
 import com.bank.dao.TransactionDAO;
@@ -72,6 +73,12 @@ public class BeanConfig implements WebMvcConfigurer {
         return new UserDAO(dbConnection);
     }
 
+    /** @return {@link ClaimCodeDAO} bean */
+    @Bean
+    public ClaimCodeDAO claimCodeDAO() {
+        return new ClaimCodeDAO();
+    }
+
     /** @return {@link AuditLogDAO} bean */
     @Bean
     public AuditLogDAO auditLogDAO(DBConnection dbConnection) {
@@ -115,8 +122,9 @@ public class BeanConfig implements WebMvcConfigurer {
     public AuthService authService(DBConnection dbConnection,
                                    UserDAO userDAO,
                                    CustomerDAO customerDAO,
+                                   ClaimCodeDAO claimCodeDAO,
                                    AuditService auditService) {
-        return new AuthService(dbConnection, userDAO, customerDAO, auditService);
+        return new AuthService(dbConnection, userDAO, customerDAO, claimCodeDAO, auditService);
     }
 
     /** @return {@link ExportService} bean */
